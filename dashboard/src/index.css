@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@import "@fontsource-variable/archivo";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+/*
+  A goods-received note, not a dashboard. The console's job is to make access legible, so the
+  structure does the talking: ruled rows, a tally grid, and marks that differ in shape as well as
+  colour. Nothing floats on a shadow and nothing is a card.
+*/
+@theme {
+  --color-paper: #eef1f0;
+  --color-surface: #ffffff;
+  --color-ink: #1b2026;
+  --color-muted: #5f6b70;
+  --color-faint: #8b979b;
+  --color-rule: #cbd3d2;
+  --color-rule-strong: #0e4f52;
+
+  /* Warehouse floor marking: go, caution, stop. Each also carries a different mark shape. */
+  --color-allowed: #0f6e5c;
+  --color-allowed-wash: #e3efeb;
+  --color-masked: #b4820b;
+  --color-masked-wash: #f7eed8;
+  --color-denied: #a33a2e;
+  --color-denied-wash: #f3e3e0;
+
+  /*
+    Chart fills. The interface greens and reds above are tuned for small marks and thin rules,
+    where a quieter colour is better; as a large filled area the teal falls under the chroma
+    floor and reads grey. These two are the same hues carried up to where a fill holds its
+    colour, and they are the pair that passes the contrast and colour-vision checks together:
+    deutan deltaE 9.2, normal-vision 26.9, both above 3:1 on white.
+  */
+  --color-chart-allowed: #0a8f66;
+  --color-chart-denied: #ad3322;
+
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+  }
+
+  body {
+    margin: 0;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Figures in a column should line up, so comparing them needs no counting. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-rule-strong);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /*
+    The matrix marks. Shape carries the state as well as colour does, so the grid is still
+    readable in greyscale and to anyone who does not separate these hues.
+      allowed -> solid square
+      masked  -> square with a diagonal hatch, half the field withheld
+      denied  -> open square, nothing in it
+  */
+  .mark {
+    display: inline-block;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1px solid currentColor;
+  }
+
+  .mark-allowed {
+    color: var(--color-allowed);
+    background-color: currentColor;
+  }
+
+  .mark-masked {
+    color: var(--color-masked);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      currentColor 0,
+      currentColor 2px,
+      transparent 2px,
+      transparent 4px
+    );
+  }
+
+  .mark-denied {
+    color: var(--color-rule);
+    background-color: transparent;
+  }
+}

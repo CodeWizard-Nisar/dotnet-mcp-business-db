@@ -47,6 +47,26 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The admin console. nginx serves the built files and proxies /api to the server above, so the
+  # browser talks to one origin and the console works unchanged whichever database is behind it.
+  dashboard:
+    build:
+      context: ./dashboard
+    image: erp-mcp-dashboard:latest
+    container_name: erp-dashboard
+    depends_on:
+      erp-mcp:
+        condition: service_healthy
+    ports:
+      - "5290:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
   sqlserver:
     profiles: ["sqlserver"]
     image: mcr.microsoft.com/mssql/server:2022-latest
