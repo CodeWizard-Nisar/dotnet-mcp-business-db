@@ -46,7 +46,7 @@ public sealed class AuthenticationOptions
 
     /// <summary>
     /// Username the stdio transport runs as. stdio has no HTTP request to carry a key, so the
-    /// identity is fixed per process — one Claude Desktop entry per demo user.
+    /// identity is fixed per process — one MCP client entry per demo user.
     /// </summary>
     public string? StdioUsername { get; set; }
 }
