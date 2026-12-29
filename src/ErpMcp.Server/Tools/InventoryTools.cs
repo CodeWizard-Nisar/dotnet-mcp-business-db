@@ -14,6 +14,7 @@ public sealed class InventoryTools(ErpDbContext db, IAccessPolicy policy, IErpCa
 {
     [McpServerTool(Name = "search_products", Title = "Search products", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadProducts)]
+    [MaskedField(Permission.ReadCostPrice, "costPrice")]
     [Description(
         "Searches the product catalogue by name, SKU or category. Returns list price always, and " +
         "cost price only when the caller's role allows it; when it does not, costPrice is null and " +
@@ -71,6 +72,7 @@ public sealed class InventoryTools(ErpDbContext db, IAccessPolicy policy, IErpCa
 
     [McpServerTool(Name = "get_stock_levels", Title = "Get stock levels", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadStock)]
+    [RowScoped(RowScopeKind.Warehouse)]
     [Description(
         "Returns stock on hand per product and warehouse, with the reorder level and whether the " +
         "line is below it. Only warehouses the caller is scoped to are included; the scoped " +
@@ -142,6 +144,7 @@ public sealed class InventoryTools(ErpDbContext db, IAccessPolicy policy, IErpCa
 
     [McpServerTool(Name = "adjust_stock", Title = "Adjust stock on hand", UseStructuredContent = true)]
     [RequiresPermission(Permission.AdjustStock)]
+    [RowScoped(RowScopeKind.Warehouse)]
     [WriteTool]
     [Description(
         "Changes the quantity on hand for one product in one warehouse, up or down, and records " +

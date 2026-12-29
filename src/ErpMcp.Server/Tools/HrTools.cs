@@ -14,6 +14,7 @@ public sealed class HrTools(ErpDbContext db, IAccessPolicy policy, IErpCallerAcc
 {
     [McpServerTool(Name = "list_employees", Title = "List employees", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadEmployees)]
+    [MaskedField(Permission.ReadSalary, "annualSalary")]
     [Description(
         "Lists employees with their department and job title. Annual salary is included only when " +
         "the caller's role allows it; otherwise annualSalary is null and masked is true.")]
@@ -81,6 +82,7 @@ public sealed class HrTools(ErpDbContext db, IAccessPolicy policy, IErpCallerAcc
 
     [McpServerTool(Name = "get_employee", Title = "Get an employee", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadEmployees)]
+    [MaskedField(Permission.ReadSalary, "annualSalary")]
     [Description(
         "Returns one employee by numeric id or employee number such as 'EMP-0007'. Annual salary " +
         "is masked unless the caller's role allows it.")]

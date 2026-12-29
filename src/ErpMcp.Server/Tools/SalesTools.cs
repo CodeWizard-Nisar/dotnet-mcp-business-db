@@ -15,6 +15,7 @@ public sealed class SalesTools(ErpDbContext db, IAccessPolicy policy, IErpCaller
 {
     [McpServerTool(Name = "list_sales_orders", Title = "List sales orders", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadSalesOrders)]
+    [RowScoped(RowScopeKind.OwnSalesOrders)]
     [Description(
         "Lists sales orders, newest first. A sales rep sees only their own orders; the result " +
         "reports this with ownOrdersOnly. Filter by status with one of Pending, Confirmed, " +
@@ -91,6 +92,7 @@ public sealed class SalesTools(ErpDbContext db, IAccessPolicy policy, IErpCaller
 
     [McpServerTool(Name = "get_sales_order", Title = "Get a sales order", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadSalesOrders)]
+    [RowScoped(RowScopeKind.OwnSalesOrders)]
     [Description(
         "Returns one sales order with its line items, by numeric id or by order number such as " +
         "'SO-2026-0042'. A sales rep may only fetch their own orders; asking for someone else's " +
@@ -145,6 +147,7 @@ public sealed class SalesTools(ErpDbContext db, IAccessPolicy policy, IErpCaller
 
     [McpServerTool(Name = "get_sales_summary", Title = "Summarise sales", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadSalesSummary)]
+    [RowScoped(RowScopeKind.OwnSalesOrders)]
     [Description(
         "Totals revenue and order count over a date range, grouped by month, quarter or region. " +
         "Cancelled orders are excluded. A sales rep's summary covers only their own orders.")]

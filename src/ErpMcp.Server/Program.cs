@@ -1,6 +1,8 @@
 using ErpMcp.Data;
+using ErpMcp.Server.Admin;
 using ErpMcp.Server.Startup;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Serilog;
 
 // Two transports, one server. Over stdio the client launches this process and talks to it on
@@ -27,6 +29,7 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
 builder.Services.AddErpDatabase(builder.Configuration);
 builder.Services.AddErpAuthentication(builder.Configuration);
 builder.Services.AddHealthChecks().AddDbContextCheck<ErpDbContext>("database");
+builder.Services.AddErpAdminApi(builder.Configuration);
 
 builder.Services
     .AddErpMcpServer(builder.Configuration)
@@ -35,6 +38,7 @@ builder.Services
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
+app.UseCors();
 
 await SeedRunner.RunAsync(app.Services);
 
@@ -44,6 +48,12 @@ app.UseAuthorization();
 // The MCP endpoint. Every request must authenticate; the policy layer then decides which tools
 // the caller can see and what each one returns.
 app.MapMcp().RequireAuthorization(AuthenticationRegistration.AuthenticatedErpUserPolicy);
+
+// The dashboard's REST API. Admin key only, and off entirely when configured so.
+if (app.Services.GetRequiredService<IOptions<AdminApiOptions>>().Value.Enabled)
+{
+    app.MapAdminApi();
+}
 
 app.MapHealthChecks("/health").AllowAnonymous();
 

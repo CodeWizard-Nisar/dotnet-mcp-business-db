@@ -14,6 +14,8 @@ public sealed class PurchasingTools(ErpDbContext db, IAccessPolicy policy, IErpC
 {
     [McpServerTool(Name = "list_purchase_orders", Title = "List purchase orders", UseStructuredContent = true)]
     [RequiresPermission(Permission.ReadPurchaseOrders)]
+    [RowScoped(RowScopeKind.Warehouse)]
+    [MaskedField(Permission.ReadCostPrice, "totalCost")]
     [Description(
         "Lists purchase orders, newest first, restricted to the warehouses the caller is scoped to. " +
         "Total cost is included only when the caller may see cost price; otherwise it is null. " +
@@ -106,6 +108,10 @@ public sealed class PurchasingTools(ErpDbContext db, IAccessPolicy policy, IErpC
 
     [McpServerTool(Name = "create_purchase_order", Title = "Create a draft purchase order", UseStructuredContent = true)]
     [RequiresPermission(Permission.CreatePurchaseOrder)]
+    [RowScoped(RowScopeKind.Warehouse)]
+    [MaskedField(Permission.ReadCostPrice, "unitCost")]
+    [MaskedField(Permission.ReadCostPrice, "lineTotal")]
+    [MaskedField(Permission.ReadCostPrice, "totalCost")]
     [WriteTool]
     [Description(
         "Creates a purchase order in Draft status for one supplier and one warehouse. Call it " +

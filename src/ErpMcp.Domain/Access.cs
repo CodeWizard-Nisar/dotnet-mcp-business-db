@@ -88,3 +88,43 @@ public sealed class RequiresPermissionAttribute(Permission permission) : Attribu
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class WriteToolAttribute : Attribute;
+
+/// <summary>The kinds of row-level limit the policy applies.</summary>
+public enum RowScopeKind
+{
+    /// <summary>Rows are limited to the caller's assigned warehouses.</summary>
+    Warehouse = 1,
+
+    /// <summary>Rows are limited to sales orders the caller owns.</summary>
+    OwnSalesOrders = 2,
+}
+
+/// <summary>
+/// Declares that this tool returns rows the policy may narrow, so the permission matrix can say
+/// which tools a role's row limits actually bite on. Without it the matrix would report a
+/// warehouse limit against an HR tool that reads no warehouse at all: true of the caller, but
+/// meaningless about the tool, and a reader cannot tell those apart.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+public sealed class RowScopedAttribute(RowScopeKind kind) : Attribute
+{
+    public RowScopeKind Kind { get; } = kind;
+}
+
+/// <summary>
+/// Declares a field this tool returns as null unless the caller holds <paramref name="permission"/>.
+/// <para>
+/// The tool still does the masking itself, where the query is; this says so out loud in a form
+/// the server can read. The permission matrix is built from these declarations rather than from
+/// a list written by hand, so a column that stops being masked cannot quietly keep claiming it is.
+/// </para>
+/// </summary>
+/// <param name="permission">The permission that reveals the field.</param>
+/// <param name="field">The field as it appears in the tool's result, for example <c>costPrice</c>.</param>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+public sealed class MaskedFieldAttribute(Permission permission, string field) : Attribute
+{
+    public Permission Permission { get; } = permission;
+
+    public string Field { get; } = field;
+}
