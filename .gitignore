@@ -424,3 +424,18 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+###############################################################################
+# ErpMcp
+###############################################################################
+# Local SQLite demo databases - recreated and reseeded on first run.
+*.db
+*.db-shm
+*.db-wal
+erp.db
+erp-design.db
+
+# Local secrets. Never commit real keys or connection strings.
+.env
+.env.*
+appsettings.Local.json

@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <!--
+      CS8602/CS8604: test code intentionally asserts on nullable results and uses `null!` fixtures.
+      xUnit1051: these tests run against in-memory SQLite and an in-memory host, so threading
+      TestContext.Current.CancellationToken through every EF call buys nothing but noise.
+    -->
+    <NoWarn>$(NoWarn);CS8602;CS8604;xUnit1051</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ErpMcp.Domain\ErpMcp.Domain.csproj" />
+    <ProjectReference Include="..\..\src\ErpMcp.Data\ErpMcp.Data.csproj" />
+    <ProjectReference Include="..\..\src\ErpMcp.Security\ErpMcp.Security.csproj" />
+    <ProjectReference Include="..\..\src\ErpMcp.Server\ErpMcp.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+
+</Project>

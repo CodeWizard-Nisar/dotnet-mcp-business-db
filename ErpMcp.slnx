@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ErpMcp.Data/ErpMcp.Data.csproj" />
+    <Project Path="src/ErpMcp.Domain/ErpMcp.Domain.csproj" />
+    <Project Path="src/ErpMcp.Migrations.Sqlite/ErpMcp.Migrations.Sqlite.csproj" />
+    <Project Path="src/ErpMcp.Migrations.SqlServer/ErpMcp.Migrations.SqlServer.csproj" />
+    <Project Path="src/ErpMcp.Security/ErpMcp.Security.csproj" />
+    <Project Path="src/ErpMcp.Server/ErpMcp.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ErpMcp.Tests/ErpMcp.Tests.csproj" />
+  </Folder>
+</Solution>
