@@ -15,7 +15,7 @@ builder.Services.AddErpAuthentication(builder.Configuration);
 builder.Services.AddHealthChecks().AddDbContextCheck<ErpDbContext>("database");
 
 builder.Services
-    .AddErpMcpServer()
+    .AddErpMcpServer(builder.Configuration)
     .WithErpHttpTransport();
 
 var app = builder.Build();

@@ -205,4 +205,75 @@ public sealed class HrTools(ErpDbContext db, IAccessPolicy policy, IErpCallerAcc
 
         return new LeaveRequestListResult(summaries, total, total > summaries.Count);
     }
+
+    [McpServerTool(Name = "approve_leave_request", Title = "Approve or reject a leave request", UseStructuredContent = true)]
+    [RequiresPermission(Permission.ApproveLeaveRequest)]
+    [WriteTool]
+    [Description(
+        "Approves or rejects one pending leave request. Call it first without confirm to see who " +
+        "and which dates it covers; nothing is decided until you call it again with confirm set " +
+        "to true. Only a request that is still pending can be decided.")]
+    public async Task<LeaveDecisionResult> ApproveLeaveRequestAsync(
+        [Description("The leave request to decide, as returned by list_leave_requests.")]
+        int leaveRequestId,
+        [Description("True to approve, false to reject. Defaults to approving.")]
+        bool approve = true,
+        [Description("A note stored with the decision, for example why it was rejected.")]
+        string? note = null,
+        [Description("Set to true to record the decision. Omit or false to preview it.")]
+        bool confirm = false,
+        CancellationToken cancellationToken = default)
+    {
+        var caller = callerAccessor.Caller;
+
+        var request = await db.LeaveRequests
+            .Include(l => l.Employee)
+            .FirstOrDefaultAsync(l => l.Id == leaveRequestId, cancellationToken)
+            ?? throw new McpException($"No leave request found for id {leaveRequestId}.");
+
+        if (request.Status != LeaveStatus.Pending)
+        {
+            throw new McpException(
+                $"Leave request {leaveRequestId} is already {request.Status} and cannot be decided again.");
+        }
+
+        if (!approve && string.IsNullOrWhiteSpace(note))
+        {
+            throw new McpException("A note is required when rejecting a leave request, so the employee is told why.");
+        }
+
+        var before = request.Status;
+        var after = approve ? LeaveStatus.Approved : LeaveStatus.Rejected;
+
+        request.Status = after;
+        request.DecidedAt = DateTime.UtcNow;
+        request.DecidedByUserId = caller.UserId;
+        request.DecisionNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+        // Saved either way; WriteGuard rolls this back when confirm was not passed, so an
+        // unconfirmed call leaves the request pending.
+        await db.SaveChangesAsync(cancellationToken);
+
+        var employeeName = request.Employee is null
+            ? $"employee {request.EmployeeId}"
+            : $"{request.Employee.FirstName} {request.Employee.LastName}";
+
+        var verb = confirm
+            ? (approve ? "Approved" : "Rejected")
+            : (approve ? "Would approve" : "Would reject");
+
+        return new LeaveDecisionResult(
+            Applied: confirm,
+            Summary: $"{verb} {request.DayCount} day(s) of {request.Type} leave for {employeeName}, " +
+                     $"{request.StartDate:yyyy-MM-dd} to {request.EndDate:yyyy-MM-dd}.",
+            LeaveRequestId: request.Id,
+            EmployeeName: employeeName,
+            LeaveType: request.Type.ToString(),
+            StartDate: request.StartDate,
+            EndDate: request.EndDate,
+            DayCount: request.DayCount,
+            StatusBefore: before.ToString(),
+            StatusAfter: after.ToString(),
+            DecisionNote: request.DecisionNote);
+    }
 }

@@ -147,3 +147,55 @@ public sealed record AuditLogResult(
     IReadOnlyList<AuditEntrySummary> Entries,
     int TotalMatches,
     [property: Description("True when TotalMatches exceeds the rows returned.")] bool Truncated);
+
+// Write-tool results. Every one carries Applied, so a model can tell a preview from a change
+// without parsing prose, and Summary, so it has one sentence it can show a person before they
+// decide. A preview is produced by genuinely performing the work inside a transaction that is
+// then rolled back, which is why the numbers in it are real rather than estimated.
+
+/// <param name="Applied">False when this was a preview and nothing was changed.</param>
+/// <param name="Summary">One sentence describing what did change, or what would.</param>
+public sealed record StockAdjustmentResult(
+    bool Applied,
+    string Summary,
+    int ProductId,
+    string Sku,
+    string ProductName,
+    string WarehouseCode,
+    int QuantityBefore,
+    int QuantityDelta,
+    int QuantityAfter,
+    int ReorderLevel,
+    [property: Description("True when the resulting quantity is below the reorder level.")] bool IsBelowReorderLevel,
+    string Reason);
+
+public sealed record PurchaseOrderLineDraft(
+    int ProductId,
+    string Sku,
+    string ProductName,
+    int Quantity,
+    [property: Description("Null when the caller may not see cost price.")] decimal? UnitCost,
+    [property: Description("Null when the caller may not see cost price.")] decimal? LineTotal);
+
+public sealed record PurchaseOrderDraftResult(
+    bool Applied,
+    string Summary,
+    [property: Description("Null on a preview: the number is assigned when the order is created.")] string? Number,
+    string SupplierName,
+    string WarehouseCode,
+    string Status,
+    IReadOnlyList<PurchaseOrderLineDraft> Lines,
+    [property: Description("Null when the caller may not see cost price.")] decimal? TotalCost);
+
+public sealed record LeaveDecisionResult(
+    bool Applied,
+    string Summary,
+    int LeaveRequestId,
+    string EmployeeName,
+    string LeaveType,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int DayCount,
+    string StatusBefore,
+    string StatusAfter,
+    string? DecisionNote);

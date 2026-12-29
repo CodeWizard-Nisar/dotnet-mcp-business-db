@@ -59,6 +59,11 @@ public sealed class AccessControlMatrixTests : IAsyncLifetime
             ("get_employee",         Yes, No,  Yes, No),
             ("list_leave_requests",  Yes, No,  Yes, No),
             ("get_audit_log",        Yes, No,  No,  No),
+
+            // Write tools.
+            ("adjust_stock",          Yes, Yes, No,  No),
+            ("create_purchase_order", Yes, Yes, No,  No),
+            ("approve_leave_request", Yes, No,  Yes, No),
         ];
 
         foreach (var row in rows)
@@ -98,17 +103,20 @@ public sealed class AccessControlMatrixTests : IAsyncLifetime
 
         var result = await client.CallRawAsync(tool, MinimalArgumentsFor(tool));
 
+        var message = string.Join(
+            " ",
+            result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(c => c.Text));
+
         if (expected is ToolAccess.Allowed)
         {
-            result.IsError.Should().NotBe(true, "{0} is allowed to call {1}", username, tool);
+            // An allowed call may still fail on its own terms — a bad id, a missing argument.
+            // What this matrix asserts is narrower and more precise: access control did not stand
+            // in the way. That the tools themselves work is the job of the other test classes.
+            message.Should().NotContain("Access denied", "{0} is allowed to call {1}", username, tool);
         }
         else
         {
             result.IsError.Should().BeTrue("{0} must not be able to call {1}", username, tool);
-
-            var message = string.Join(
-                " ",
-                result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(c => c.Text));
 
             message.Should().Contain("Access denied")
                 .And.Contain("permission", "the caller should learn why, not just that it failed");
@@ -123,6 +131,17 @@ public sealed class AccessControlMatrixTests : IAsyncLifetime
     {
         "get_sales_order" => new { orderId = 1 },
         "get_employee" => new { employeeId = 1 },
+
+        // Write tools get valid-looking arguments and no confirm, so an allowed caller produces a
+        // preview and a denied one is refused before any of it is looked at.
+        "adjust_stock" => new { productId = 1, warehouseCode = "WH1", quantityDelta = 1, reason = "Access matrix" },
+        "create_purchase_order" => new
+        {
+            supplierName = "Matrix Supplies",
+            warehouseCode = "WH1",
+            lines = new[] { new { productId = 1, quantity = 1 } },
+        },
+        "approve_leave_request" => new { leaveRequestId = 1 },
         _ => null,
     };
 

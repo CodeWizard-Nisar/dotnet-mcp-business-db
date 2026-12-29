@@ -23,8 +23,11 @@ public sealed class McpReadToolTests : IAsyncLifetime
     /// What an Admin sees. Other roles see a subset: the matrix in
     /// <see cref="AccessControlMatrixTests"/> asserts exactly which.
     /// </summary>
-    private static readonly string[] ExpectedReadTools =
+    private static readonly string[] ExpectedTools =
     [
+        "adjust_stock",
+        "approve_leave_request",
+        "create_purchase_order",
         "get_audit_log",
         "get_employee",
         "get_sales_order",
@@ -38,13 +41,13 @@ public sealed class McpReadToolTests : IAsyncLifetime
     ];
 
     [Fact]
-    public async Task The_server_advertises_every_read_tool_to_an_admin()
+    public async Task The_server_advertises_every_tool_to_an_admin()
     {
         await using var client = await _server.ConnectAsync("admin");
 
         var names = await client.ListToolNamesAsync();
 
-        names.Should().BeEquivalentTo(ExpectedReadTools);
+        names.Should().BeEquivalentTo(ExpectedTools);
     }
 
     [Fact]

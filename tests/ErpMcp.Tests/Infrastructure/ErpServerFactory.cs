@@ -18,6 +18,26 @@ namespace ErpMcp.Tests.Infrastructure;
 public sealed class ErpServerFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection = new($"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared");
+    private readonly Dictionary<string, string?> _configuration = new()
+    {
+        // The factory seeds the database itself, after swapping the provider below.
+        ["Erp:Database:MigrateOnStartup"] = "false",
+        ["Erp:Database:SeedOnStartup"] = "false",
+    };
+
+    /// <summary>
+    /// Overrides configuration before the host starts, for settings a test needs to reach — the
+    /// rate limit, for instance, which no test could hit at its real value.
+    /// </summary>
+    public ErpServerFactory WithConfiguration(Dictionary<string, string?> settings)
+    {
+        foreach (var (key, value) in settings)
+        {
+            _configuration[key] = value;
+        }
+
+        return this;
+    }
 
     /// <summary>The demo users and their one-time API keys, available once the host has started.</summary>
     public SeedResult Seed { get; private set; } = SeedResult.Empty;
@@ -30,13 +50,7 @@ public sealed class ErpServerFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment(Environments.Development);
 
-        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?>
-            {
-                // The factory seeds the database itself, after swapping the provider below.
-                ["Erp:Database:MigrateOnStartup"] = "false",
-                ["Erp:Database:SeedOnStartup"] = "false",
-            }));
+        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(_configuration));
 
         builder.ConfigureServices(services =>
         {

@@ -1,3 +1,4 @@
+using ErpMcp.Server.Configuration;
 using ErpMcp.Server.Resources;
 using ErpMcp.Server.Tools;
 using ModelContextProtocol.AspNetCore;
@@ -11,12 +12,21 @@ public static class McpRegistration
     /// Registers the MCP server, its tool types and its resources. Transport-independent, so the
     /// stdio entry point registers exactly the same primitives.
     /// </summary>
-    public static IMcpServerBuilder AddErpMcpServer(this IServiceCollection services)
+    public static IMcpServerBuilder AddErpMcpServer(this IServiceCollection services, IConfiguration configuration)
     {
         // Resolved from the SDK's own registered tools, so the permission map cannot fall behind
         // the tools that actually exist.
         services.AddSingleton<ToolPermissions>();
         services.AddSingleton<IAuditLogWriter, AuditLogWriter>();
+
+        services.AddOptions<RateLimitOptions>()
+            .Bind(configuration.GetSection(RateLimitOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // One counter for the whole process, so the budget follows the caller rather than the
+        // connection they happen to be using.
+        services.AddSingleton<IErpRateLimiter, FixedWindowRateLimiter>();
 
         return services.AddMcpServer(options =>
             {
@@ -32,7 +42,9 @@ public static class McpRegistration
                     "Read the erp://whoami resource first: the calling user's roles decide which tools " +
                     "are listed, which rows come back, and whether cost price and salary are visible. " +
                     "A field you may not see is returned as null with masked set to true. " +
-                    "Results are capped; check totalMatches and truncated before concluding a list is complete.";
+                    "Results are capped; check totalMatches and truncated before concluding a list is complete. " +
+                    "A tool that changes data does nothing until it is called with confirm set to true: call it " +
+                    "once to get a preview, show that to the person, and only then call it again with confirm.";
             })
             .WithTools<InventoryTools>()
             .WithTools<PurchasingTools>()

@@ -21,8 +21,17 @@ public static class AccessControlFilters
         builder.WithRequestFilters(filters =>
         {
             filters.AddListToolsFilter(FilterToolList);
-            filters.AddCallToolFilter(CheckPermissionAndAudit);
             filters.AddReadResourceFilter(MarkResourceReadPrivate);
+
+            // Registration order is execution order, outermost first:
+            //   rate limit -> permission check and audit -> write guard -> the tool.
+            // The limit is spent before any permission work, so a flood of calls a caller is not
+            // allowed to make is throttled too. The audit filter sits outside the write guard, so
+            // its entry is written after that transaction has ended and survives a rolled-back
+            // preview.
+            filters.AddCallToolFilter(RateLimitFilter.Filter);
+            filters.AddCallToolFilter(CheckPermissionAndAudit);
+            filters.AddCallToolFilter(WriteGuard.Filter);
         });
 
     /// <summary>
@@ -116,12 +125,20 @@ public static class AccessControlFilters
                 var result = await next(context, cancellationToken);
                 stopwatch.Stop();
 
+                // A write tool that was not confirmed changed nothing, so recording it as a
+                // success would overstate what happened. WriteGuard flags it here.
+                var previewOnly = context.Items.TryGetValue(WriteGuard.PreviewItemKey, out var flag) && flag is true;
+
+                var status = result.IsError is true
+                    ? AuditStatus.Error
+                    : previewOnly ? AuditStatus.PreviewOnly : AuditStatus.Success;
+
                 await audit.WriteAsync(
                     new AuditRecord(
                         caller,
                         toolName,
                         arguments,
-                        result.IsError is true ? AuditStatus.Error : AuditStatus.Success,
+                        status,
                         (int)stopwatch.ElapsedMilliseconds,
                         result.IsError is true ? FirstTextOf(result) : null),
                     cancellationToken);

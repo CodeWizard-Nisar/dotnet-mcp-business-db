@@ -3,6 +3,7 @@ using ErpMcp.Data;
 using ErpMcp.Domain;
 using ErpMcp.Security;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace ErpMcp.Server.Tools;
@@ -137,5 +138,100 @@ public sealed class InventoryTools(ErpDbContext db, IAccessPolicy policy, IErpCa
             .ToListAsync(cancellationToken);
 
         return new StockLevelsResult(rows, total, total > rows.Count, scope.All ? [] : scope.WarehouseIds);
+    }
+
+    [McpServerTool(Name = "adjust_stock", Title = "Adjust stock on hand", UseStructuredContent = true)]
+    [RequiresPermission(Permission.AdjustStock)]
+    [WriteTool]
+    [Description(
+        "Changes the quantity on hand for one product in one warehouse, up or down, and records " +
+        "who did it and why. Call it first without confirm to see the resulting quantity; nothing " +
+        "is changed until you call it again with confirm set to true. The reason is required and " +
+        "is stored with the adjustment.")]
+    public async Task<StockAdjustmentResult> AdjustStockAsync(
+        [Description("The product to adjust, as returned by search_products.")]
+        int productId,
+        [Description("The warehouse code, for example 'WH1'.")]
+        string warehouseCode,
+        [Description("How much to add; use a negative number to remove. Cannot be zero.")]
+        int quantityDelta,
+        [Description("Why the stock is being adjusted, for example 'Breakage during handling'.")]
+        string reason,
+        [Description("Set to true to apply the change. Omit or false to preview it.")]
+        bool confirm = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (quantityDelta == 0)
+        {
+            throw new McpException("quantityDelta cannot be zero: an adjustment of nothing is not a change.");
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new McpException("A reason is required so the adjustment can be explained later.");
+        }
+
+        var caller = callerAccessor.Caller;
+        var scope = policy.WarehouseScopeFor(caller);
+        var code = warehouseCode.Trim();
+
+        var warehouse = await db.Warehouses
+            .FirstOrDefaultAsync(w => w.Code == code, cancellationToken)
+            ?? throw new McpException($"No warehouse has the code '{warehouseCode}'.");
+
+        if (!scope.Allows(warehouse.Id))
+        {
+            // Same wording as an unknown warehouse: a caller must not be able to map the
+            // warehouses that exist by watching which codes give a different error.
+            throw new McpException($"No warehouse has the code '{warehouseCode}'.");
+        }
+
+        var stock = await db.StockLevels
+            .Include(s => s.Product)
+            .FirstOrDefaultAsync(s => s.ProductId == productId && s.WarehouseId == warehouse.Id, cancellationToken)
+            ?? throw new McpException($"Product {productId} is not stocked in warehouse {code}.");
+
+        var before = stock.QuantityOnHand;
+        var after = before + quantityDelta;
+
+        if (after < 0)
+        {
+            throw new McpException(
+                $"That would leave {after} units of {stock.Product!.Sku} in {code}. " +
+                $"Stock cannot go below zero; the most you can remove is {before}.");
+        }
+
+        stock.QuantityOnHand = after;
+
+        db.StockAdjustments.Add(new StockAdjustment
+        {
+            ProductId = productId,
+            WarehouseId = warehouse.Id,
+            QuantityDelta = quantityDelta,
+            Reason = reason.Trim(),
+            CreatedAt = DateTime.UtcNow,
+            CreatedByUserId = caller.UserId,
+        });
+
+        // Saved either way. When confirm was not passed, the surrounding transaction is rolled
+        // back by WriteGuard, so this run exists only to produce an accurate preview.
+        await db.SaveChangesAsync(cancellationToken);
+
+        var verb = confirm ? "Adjusted" : "Would adjust";
+        var direction = quantityDelta > 0 ? $"+{quantityDelta}" : quantityDelta.ToString();
+
+        return new StockAdjustmentResult(
+            Applied: confirm,
+            Summary: $"{verb} {stock.Product!.Sku} in {code} by {direction}, from {before} to {after}.",
+            ProductId: productId,
+            Sku: stock.Product.Sku,
+            ProductName: stock.Product.Name,
+            WarehouseCode: code,
+            QuantityBefore: before,
+            QuantityDelta: quantityDelta,
+            QuantityAfter: after,
+            ReorderLevel: stock.ReorderLevel,
+            IsBelowReorderLevel: after < stock.ReorderLevel,
+            Reason: reason.Trim());
     }
 }

@@ -103,4 +103,161 @@ public sealed class PurchasingTools(ErpDbContext db, IAccessPolicy policy, IErpC
 
         return new PurchaseOrderListResult(summaries, total, total > summaries.Count);
     }
+
+    [McpServerTool(Name = "create_purchase_order", Title = "Create a draft purchase order", UseStructuredContent = true)]
+    [RequiresPermission(Permission.CreatePurchaseOrder)]
+    [WriteTool]
+    [Description(
+        "Creates a purchase order in Draft status for one supplier and one warehouse. Call it " +
+        "first without confirm to see the lines and the total; nothing is created until you call " +
+        "it again with confirm set to true. The order is always a draft: this tool never places " +
+        "an order with a supplier.")]
+    public async Task<PurchaseOrderDraftResult> CreatePurchaseOrderAsync(
+        [Description("The supplier to order from.")]
+        string supplierName,
+        [Description("The warehouse code the goods are for, for example 'WH1'.")]
+        string warehouseCode,
+        [Description("The lines to order, each a product id and a quantity. At least one is required.")]
+        PurchaseOrderLineInput[] lines,
+        [Description("When the goods are expected, as yyyy-MM-dd. Optional.")]
+        DateOnly? expectedAt = null,
+        [Description("Set to true to create the order. Omit or false to preview it.")]
+        bool confirm = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(supplierName))
+        {
+            throw new McpException("A supplier name is required.");
+        }
+
+        if (lines is null || lines.Length == 0)
+        {
+            throw new McpException("At least one line is required: a purchase order with no lines orders nothing.");
+        }
+
+        var caller = callerAccessor.Caller;
+        var scope = policy.WarehouseScopeFor(caller);
+        var code = warehouseCode.Trim();
+
+        var warehouse = await db.Warehouses
+            .FirstOrDefaultAsync(w => w.Code == code, cancellationToken)
+            ?? throw new McpException($"No warehouse has the code '{warehouseCode}'.");
+
+        if (!scope.Allows(warehouse.Id))
+        {
+            throw new McpException($"No warehouse has the code '{warehouseCode}'.");
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.Quantity <= 0)
+            {
+                throw new McpException($"Line for product {line.ProductId} has quantity {line.Quantity}; it must be at least 1.");
+            }
+        }
+
+        var duplicates = lines.GroupBy(l => l.ProductId).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        if (duplicates.Count > 0)
+        {
+            throw new McpException(
+                $"Product {string.Join(", ", duplicates)} appears on more than one line. " +
+                "Combine the quantities into a single line instead.");
+        }
+
+        var productIds = lines.Select(l => l.ProductId).ToList();
+        var products = await db.Products
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var missing = productIds.Where(id => !products.ContainsKey(id)).ToList();
+        if (missing.Count > 0)
+        {
+            throw new McpException($"No product exists with id {string.Join(", ", missing)}.");
+        }
+
+        var discontinued = lines
+            .Where(l => products[l.ProductId].IsDiscontinued)
+            .Select(l => products[l.ProductId].Sku)
+            .ToList();
+        if (discontinued.Count > 0)
+        {
+            throw new McpException($"Cannot order discontinued products: {string.Join(", ", discontinued)}.");
+        }
+
+        var order = new PurchaseOrder
+        {
+            Number = await NextOrderNumberAsync(cancellationToken),
+            SupplierName = supplierName.Trim(),
+            WarehouseId = warehouse.Id,
+            Status = PurchaseOrderStatus.Draft,
+            OrderedAt = DateTime.UtcNow,
+            ExpectedAt = expectedAt is { } due
+                ? DateTime.SpecifyKind(due.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
+                : null,
+            CreatedByUserId = caller.UserId,
+            Lines = [.. lines.Select(l => new PurchaseOrderLine
+            {
+                ProductId = l.ProductId,
+                Quantity = l.Quantity,
+                UnitCost = products[l.ProductId].CostPrice,
+            })],
+        };
+
+        db.PurchaseOrders.Add(order);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var showCost = policy.IsAllowed(caller, Permission.ReadCostPrice);
+        var total = order.Lines.Sum(l => l.Quantity * l.UnitCost);
+
+        var drafted = order.Lines
+            .Select(l => new PurchaseOrderLineDraft(
+                l.ProductId,
+                products[l.ProductId].Sku,
+                products[l.ProductId].Name,
+                l.Quantity,
+                showCost ? l.UnitCost : null,
+                showCost ? l.Quantity * l.UnitCost : null))
+            .ToList();
+
+        var verb = confirm ? "Created" : "Would create";
+        var money = showCost ? $" totalling {total:N2}" : "";
+
+        return new PurchaseOrderDraftResult(
+            Applied: confirm,
+            Summary: $"{verb} a draft purchase order for {order.SupplierName} into {code} with {drafted.Count} line(s){money}.",
+            // The number is only meaningful once the order survives: a preview is rolled back and
+            // the next real order will take this number instead.
+            Number: confirm ? order.Number : null,
+            SupplierName: order.SupplierName,
+            WarehouseCode: code,
+            Status: order.Status.ToString(),
+            Lines: drafted,
+            TotalCost: showCost ? total : null);
+    }
+
+    /// <summary>
+    /// Allocates the next PO number. Taken inside the write transaction, so a preview that is
+    /// rolled back does not consume one.
+    /// </summary>
+    private async Task<string> NextOrderNumberAsync(CancellationToken cancellationToken)
+    {
+        var year = DateTime.UtcNow.Year;
+        var prefix = $"PO-{year}-";
+
+        var lastNumber = await db.PurchaseOrders
+            .Where(o => o.Number.StartsWith(prefix))
+            .OrderByDescending(o => o.Number)
+            .Select(o => o.Number)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var next = lastNumber is not null && int.TryParse(lastNumber[prefix.Length..], out var parsed)
+            ? parsed + 1
+            : 1;
+
+        return $"{prefix}{next:0000}";
+    }
 }
+
+/// <param name="ProductId">The product to order, as returned by search_products.</param>
+/// <param name="Quantity">How many units to order. Must be at least 1.</param>
+public sealed record PurchaseOrderLineInput(int ProductId, int Quantity);
