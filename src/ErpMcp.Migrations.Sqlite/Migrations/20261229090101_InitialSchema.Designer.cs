@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace ErpMcp.Migrations.Sqlite.Migrations
 {
     [DbContext(typeof(ErpDbContext))]
-    [Migration("20261229080114_InitialSchema")]
+    [Migration("20261229090101_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -41,7 +41,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("DisplayName")
@@ -85,7 +85,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                     b.Property<int>("DurationMs")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTimeOffset>("OccurredAt")
+                    b.Property<DateTime>("OccurredAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
@@ -193,7 +193,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTimeOffset?>("DecidedAt")
+                    b.Property<DateTime?>("DecidedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("DecidedByUserId")
@@ -214,7 +214,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTimeOffset>("RequestedAt")
+                    b.Property<DateTime>("RequestedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly>("StartDate")
@@ -295,7 +295,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                     b.Property<int>("CreatedByUserId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTimeOffset?>("ExpectedAt")
+                    b.Property<DateTime?>("ExpectedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Number")
@@ -303,7 +303,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTimeOffset>("OrderedAt")
+                    b.Property<DateTime>("OrderedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
@@ -372,7 +372,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTimeOffset>("OrderedAt")
+                    b.Property<DateTime>("OrderedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Region")
@@ -431,7 +431,7 @@ namespace ErpMcp.Migrations.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("CreatedByUserId")

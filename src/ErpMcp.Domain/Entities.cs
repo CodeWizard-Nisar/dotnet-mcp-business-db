@@ -49,7 +49,7 @@ public class StockAdjustment
 
     public int QuantityDelta { get; set; }
     public string Reason { get; set; } = "";
-    public DateTimeOffset CreatedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
     public int CreatedByUserId { get; set; }
     public AppUser? CreatedBy { get; set; }
 }
@@ -62,8 +62,8 @@ public class PurchaseOrder
     public int WarehouseId { get; set; }
     public Warehouse? Warehouse { get; set; }
     public PurchaseOrderStatus Status { get; set; }
-    public DateTimeOffset OrderedAt { get; set; }
-    public DateTimeOffset? ExpectedAt { get; set; }
+    public DateTime OrderedAt { get; set; }
+    public DateTime? ExpectedAt { get; set; }
     public int CreatedByUserId { get; set; }
     public AppUser? CreatedBy { get; set; }
 
@@ -88,7 +88,7 @@ public class SalesOrder
     public string CustomerName { get; set; } = "";
     public string Region { get; set; } = "";
     public SalesOrderStatus Status { get; set; }
-    public DateTimeOffset OrderedAt { get; set; }
+    public DateTime OrderedAt { get; set; }
 
     /// <summary>The sales rep who owns the order. Row-level scope for <see cref="ErpRole.SalesRep"/>.</summary>
     public int SalesRepUserId { get; set; }
@@ -148,8 +148,8 @@ public class LeaveRequest
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public string Reason { get; set; } = "";
-    public DateTimeOffset RequestedAt { get; set; }
-    public DateTimeOffset? DecidedAt { get; set; }
+    public DateTime RequestedAt { get; set; }
+    public DateTime? DecidedAt { get; set; }
     public int? DecidedByUserId { get; set; }
     public AppUser? DecidedBy { get; set; }
     public string? DecisionNote { get; set; }
@@ -177,7 +177,7 @@ public class AppUser
     public string ApiKeyPrefix { get; set; } = "";
 
     public bool IsActive { get; set; } = true;
-    public DateTimeOffset CreatedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
 
     public List<UserRoleAssignment> Roles { get; set; } = [];
 
@@ -206,7 +206,7 @@ public class UserWarehouseScope
 public class AuditLogEntry
 {
     public int Id { get; set; }
-    public DateTimeOffset OccurredAt { get; set; }
+    public DateTime OccurredAt { get; set; }
     public int? UserId { get; set; }
     public AppUser? User { get; set; }
     public string Username { get; set; } = "";

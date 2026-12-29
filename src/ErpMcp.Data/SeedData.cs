@@ -70,8 +70,7 @@ public static class SeedData
     /// <summary>Seeds an empty database unconditionally. Used by tests against a fresh SQLite file.</summary>
     public static async Task<SeedResult> SeedAsync(ErpDbContext db, CancellationToken cancellationToken = default)
     {
-        Randomizer.Seed = new Random(Seed);
-        var faker = new Faker("en");
+        var faker = CreateSeededFaker();
 
         var warehouses = BuildWarehouses();
         db.Warehouses.AddRange(warehouses);
@@ -106,6 +105,32 @@ public static class SeedData
         return new SeedResult(seededUsers);
     }
 
+    /// <summary>
+    /// Builds a <see cref="Faker"/> whose randomness is private to it.
+    /// <para>
+    /// Bogus's <c>Randomizer.Seed</c> is global static state: setting it makes two seeders running
+    /// at once share and advance one generator, so neither produces its documented output. Giving
+    /// every dataset the same local <see cref="Randomizer"/> keeps the seed deterministic however
+    /// many databases are being seeded in parallel, which is exactly what the test suite does.
+    /// </para>
+    /// </summary>
+    private static Faker CreateSeededFaker()
+    {
+        var randomizer = new Randomizer(Seed);
+
+        var faker = new Faker("en") { Random = randomizer };
+        faker.Date.Random = randomizer;
+        faker.Name.Random = randomizer;
+        faker.Company.Random = randomizer;
+        faker.Commerce.Random = randomizer;
+
+        return faker;
+    }
+
+    /// <summary>Midnight UTC on the given date. Every timestamp in this database is UTC.</summary>
+    private static DateTime Utc(DateOnly date) =>
+        DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+
     private static List<Warehouse> BuildWarehouses() =>
     [
         new() { Code = "WH1", Name = "Karachi Central Warehouse", City = "Karachi" },
@@ -125,7 +150,7 @@ public static class SeedData
 
         var users = new List<AppUser>();
         var seeded = new List<SeededUser>();
-        var now = DateTimeOffset.UtcNow;
+        var now = DateTime.UtcNow;
 
         foreach (var (username, displayName, roles, warehouseOrdinals) in definitions)
         {
@@ -265,10 +290,10 @@ public static class SeedData
                     Reason = faker.PickRandom(
                         "Family event", "Medical appointment", "Annual holiday",
                         "Personal matter", "Travel", "Exam leave"),
-                    RequestedAt = new DateTimeOffset(start.AddDays(-faker.Random.Int(3, 30)).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                    RequestedAt = Utc(start.AddDays(-faker.Random.Int(3, 30))),
                     DecidedAt = status == LeaveStatus.Pending
                         ? null
-                        : new DateTimeOffset(start.AddDays(-faker.Random.Int(0, 3)).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                        : Utc(start.AddDays(-faker.Random.Int(0, 3))),
                     DecidedByUserId = status == LeaveStatus.Pending ? null : hrManager.Id,
                     DecisionNote = status == LeaveStatus.Pending ? null : "Processed by HR",
                 });
@@ -290,7 +315,7 @@ public static class SeedData
         for (var i = 1; i <= PurchaseOrderCount; i++)
         {
             var warehouse = faker.PickRandom(warehouses);
-            var orderedAt = faker.Date.PastOffset(1, DateTimeOffset.UtcNow.AddDays(-1));
+            var orderedAt = faker.Date.Past(1, DateTime.UtcNow.AddDays(-1));
             var creator = warehouse.Code == "WH3" ? admin : warehouseManager;
 
             var order = new PurchaseOrder
@@ -336,7 +361,7 @@ public static class SeedData
                 CustomerName = faker.Company.CompanyName(),
                 Region = faker.PickRandom(Regions),
                 Status = faker.PickRandom<SalesOrderStatus>(),
-                OrderedAt = faker.Date.PastOffset(1, DateTimeOffset.UtcNow.AddDays(-1)),
+                OrderedAt = faker.Date.Past(1, DateTime.UtcNow.AddDays(-1)),
                 SalesRepUserId = owner.Id,
             };
 

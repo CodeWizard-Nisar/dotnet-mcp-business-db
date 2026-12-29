@@ -11,7 +11,12 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
     .Enrich.FromLogContext());
 
 builder.Services.AddErpDatabase(builder.Configuration);
+builder.Services.AddErpAuthentication(builder.Configuration);
 builder.Services.AddHealthChecks().AddDbContextCheck<ErpDbContext>("database");
+
+builder.Services
+    .AddErpMcpServer()
+    .WithErpHttpTransport();
 
 var app = builder.Build();
 
@@ -19,14 +24,23 @@ app.UseSerilogRequestLogging();
 
 await SeedRunner.RunAsync(app.Services);
 
-app.MapHealthChecks("/health");
+app.UseAuthentication();
+app.UseAuthorization();
+
+// The MCP endpoint. Every request must authenticate; the policy layer then decides which tools
+// the caller can see and what each one returns.
+app.MapMcp().RequireAuthorization(AuthenticationRegistration.AuthenticatedErpUserPolicy);
+
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.MapGet("/", () => Results.Ok(new
 {
     name = "ErpMcp",
     description = "MCP server over a small business database with per-user access control.",
+    mcpEndpoint = "/",
+    transport = "Streamable HTTP",
     health = "/health",
-}));
+})).AllowAnonymous();
 
 await app.RunAsync();
 

@@ -1,5 +1,6 @@
 using ErpMcp.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace ErpMcp.Data;
 
@@ -20,6 +21,23 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options) : DbContext(op
     public DbSet<UserRoleAssignment> UserRoles => Set<UserRoleAssignment>();
     public DbSet<UserWarehouseScope> UserWarehouseScopes => Set<UserWarehouseScope>();
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
+    /// <summary>
+    /// Every timestamp in this database is UTC. SQLite and SQL Server both read a stored value
+    /// back with <see cref="DateTimeKind.Unspecified"/>, so this converter restamps it as UTC and
+    /// normalises anything written as local time.
+    /// </summary>
+    private static readonly ValueConverter<DateTime, DateTime> UtcConverter = new(
+        value => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc),
+        value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+    private static readonly ValueConverter<DateTime?, DateTime?> NullableUtcConverter = new(
+        value => value == null
+            ? null
+            : value.Value.Kind == DateTimeKind.Local
+                ? value.Value.ToUniversalTime()
+                : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc),
+        value => value == null ? null : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc));
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -182,5 +200,18 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options) : DbContext(op
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
+
+        // Applied last so it catches every DateTime property, however it was configured above.
+        foreach (var property in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties()))
+        {
+            if (property.ClrType == typeof(DateTime))
+            {
+                property.SetValueConverter(UtcConverter);
+            }
+            else if (property.ClrType == typeof(DateTime?))
+            {
+                property.SetValueConverter(NullableUtcConverter);
+            }
+        }
     }
 }
