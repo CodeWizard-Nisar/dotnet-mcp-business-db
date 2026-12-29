@@ -19,8 +19,13 @@ public sealed class McpReadToolTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _server.DisposeAsync();
 
+    /// <summary>
+    /// What an Admin sees. Other roles see a subset: the matrix in
+    /// <see cref="AccessControlMatrixTests"/> asserts exactly which.
+    /// </summary>
     private static readonly string[] ExpectedReadTools =
     [
+        "get_audit_log",
         "get_employee",
         "get_sales_order",
         "get_sales_summary",
@@ -33,7 +38,7 @@ public sealed class McpReadToolTests : IAsyncLifetime
     ];
 
     [Fact]
-    public async Task The_server_advertises_every_read_tool()
+    public async Task The_server_advertises_every_read_tool_to_an_admin()
     {
         await using var client = await _server.ConnectAsync("admin");
 

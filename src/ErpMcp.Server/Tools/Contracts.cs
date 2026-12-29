@@ -129,3 +129,21 @@ public sealed record LeaveRequestSummary(
     string? DecisionNote);
 
 public sealed record LeaveRequestListResult(IReadOnlyList<LeaveRequestSummary> LeaveRequests, int TotalMatches, bool Truncated);
+
+/// <param name="ArgumentsRedacted">
+/// The arguments as they were stored: names kept, sensitive values replaced by <c>"***"</c>.
+/// </param>
+public sealed record AuditEntrySummary(
+    int Id,
+    DateTime OccurredAt,
+    string Username,
+    string ToolName,
+    string Status,
+    int DurationMs,
+    string ArgumentsRedacted,
+    [property: Description("Why a call was denied or failed. Null for a successful call.")] string? Detail);
+
+public sealed record AuditLogResult(
+    IReadOnlyList<AuditEntrySummary> Entries,
+    int TotalMatches,
+    [property: Description("True when TotalMatches exceeds the rows returned.")] bool Truncated);

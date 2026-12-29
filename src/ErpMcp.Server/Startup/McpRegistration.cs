@@ -11,8 +11,14 @@ public static class McpRegistration
     /// Registers the MCP server, its tool types and its resources. Transport-independent, so the
     /// stdio entry point registers exactly the same primitives.
     /// </summary>
-    public static IMcpServerBuilder AddErpMcpServer(this IServiceCollection services) =>
-        services.AddMcpServer(options =>
+    public static IMcpServerBuilder AddErpMcpServer(this IServiceCollection services)
+    {
+        // Resolved from the SDK's own registered tools, so the permission map cannot fall behind
+        // the tools that actually exist.
+        services.AddSingleton<ToolPermissions>();
+        services.AddSingleton<IAuditLogWriter, AuditLogWriter>();
+
+        return services.AddMcpServer(options =>
             {
                 options.ServerInfo = new Implementation
                 {
@@ -32,7 +38,10 @@ public static class McpRegistration
             .WithTools<PurchasingTools>()
             .WithTools<SalesTools>()
             .WithTools<HrTools>()
-            .WithResources<ErpResources>();
+            .WithTools<AuditTools>()
+            .WithResources<ErpResources>()
+            .WithErpAccessControl();
+    }
 
     /// <summary>
     /// Adds the Streamable HTTP transport. Stateless is the SDK's current default and the right
