@@ -43,29 +43,39 @@ public static class WriteGuard
 
             var db = context.Services!.GetRequiredService<ErpDbContext>();
 
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            // The transaction has to run inside the provider's execution strategy. On SQL Server
+            // that strategy retries transient failures, and it refuses a transaction started
+            // outside it, because it could not retry half an operation it does not own. Opening
+            // one directly throws there — so the whole unit is handed to the strategy instead.
+            // On SQLite the default strategy simply runs it once.
+            var strategy = db.Database.CreateExecutionStrategy();
 
-            try
+            return await strategy.ExecuteAsync(async token =>
             {
-                var result = await next(context, cancellationToken);
+                await using var transaction = await db.Database.BeginTransactionAsync(token);
 
-                if (confirmed && result.IsError is not true)
+                try
                 {
-                    await transaction.CommitAsync(cancellationToken);
-                }
-                else
-                {
-                    // Not confirmed, or the tool reported a failure: leave the database untouched.
-                    await transaction.RollbackAsync(cancellationToken);
-                }
+                    var result = await next(context, token);
 
-                return result;
-            }
-            catch
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                throw;
-            }
+                    if (confirmed && result.IsError is not true)
+                    {
+                        await transaction.CommitAsync(token);
+                    }
+                    else
+                    {
+                        // Not confirmed, or the tool reported a failure: leave the database untouched.
+                        await transaction.RollbackAsync(token);
+                    }
+
+                    return result;
+                }
+                catch
+                {
+                    await transaction.RollbackAsync(token);
+                    throw;
+                }
+            }, cancellationToken);
         };
 
     /// <summary>

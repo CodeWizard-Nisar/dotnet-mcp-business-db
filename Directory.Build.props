@@ -8,7 +8,12 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Must stay false: Microsoft.Data.SqlClient throws "Globalization Invariant Mode is not
+         supported" the moment it opens a connection, so the SQL Server provider this project
+         offers would fail at startup for anyone who switched to it. The Debian-based
+         mcr.microsoft.com/dotnet/aspnet image carries ICU already, so this costs nothing there;
+         a chiseled or Alpine base would need the ICU packages added. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 

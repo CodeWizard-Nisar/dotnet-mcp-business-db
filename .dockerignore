@@ -1,0 +1,23 @@
+# Keep the build context small and the image free of host artefacts: a copied bin/obj from the
+# host can shadow the container's own restore and produce a build that works nowhere else.
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/.idea/
+.git/
+.gitignore
+dashboard/node_modules/
+dashboard/dist/
+tests/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+appsettings.Local.json
+Dockerfile
+docker-compose.yml
+.dockerignore
+README.md
+DEMO.md
