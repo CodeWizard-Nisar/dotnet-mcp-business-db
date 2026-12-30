@@ -22,20 +22,35 @@ if (missing.length) {
 }
 
 async function callTool(key, name, args = {}) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      // Streamable HTTP replies as an event stream; both types must be offered.
-      Accept: "application/json, text/event-stream",
-      "X-Api-Key": key,
-      "MCP-Protocol-Version": "2025-06-18",
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0", id: 1, method: "tools/call",
-      params: { name, arguments: args },
-    }),
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        // Streamable HTTP replies as an event stream; both types must be offered.
+        Accept: "application/json, text/event-stream",
+        "X-Api-Key": key,
+        "MCP-Protocol-Version": "2025-06-18",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0", id: 1, method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    });
+  } catch (cause) {
+    // Nothing is listening. A stack trace here tells the reader nothing they can act on.
+    console.error(`\n  Could not reach the server at ${url}`);
+    console.error("  Start it first, in another terminal:\n");
+    console.error("      dotnet run --project ./src/ErpMcp.Server\n");
+    console.error("  Then run this again. If it is running on another port, pass --url.\n");
+    process.exit(1);
+  }
+  if (response.status === 401) {
+    console.error(`\n  The server refused the key for ${name}.`);
+    console.error("  Keys change whenever erp.db is recreated; copy the four the server printed.\n");
+    process.exit(1);
+  }
   const text = await response.text();
   const line = text.split("\n").filter((l) => l.startsWith("data:")).pop();
   const json = JSON.parse(line ? line.slice(5).trim() : text);
