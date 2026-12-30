@@ -20,6 +20,13 @@ export function AuditLogPage() {
   const page = data?.page ?? 1;
   const totalPages = data?.totalPages ?? 1;
 
+  // An empty table has two quite different causes, and telling someone to clear filters they
+  // never set sends them looking for a fault that is not there. A server nobody has called yet
+  // is the normal state of a fresh install, so say that instead.
+  const isFiltered = Boolean(
+    query.username || query.toolName || query.status || query.from || query.to,
+  );
+
   return (
     <Panel
       title="Every call, and how it ended"
@@ -44,9 +51,18 @@ export function AuditLogPage() {
           ) : isPending ? (
             <Message title="Loading the log…" />
           ) : data.items.length === 0 ? (
-            <Message title="No calls match these filters">
-              Widen the date range, or clear the filters to see the whole log.
-            </Message>
+            isFiltered ? (
+              <Message title="No calls match these filters">
+                Widen the date range, or clear the filters to see the whole log.
+              </Message>
+            ) : (
+              <Message title="Nothing has called the server yet">
+                This fills as tools are used. Point an MCP client at{" "}
+                <span className="font-mono">http://localhost:5280</span> with one of the demo API
+                keys and ask it something — every call lands here within ten seconds, refused ones
+                included.
+              </Message>
+            )
           ) : (
             <>
               <div className="overflow-x-auto border border-rule bg-surface">

@@ -110,13 +110,31 @@ describe("AuditLogPage", () => {
     );
   });
 
-  it("says so when nothing matches rather than showing an empty table", async () => {
+  it("tells a fresh install that nothing has called the server, not that filters matched nothing", async () => {
     stubFetch({
       "/audit/filters": options,
       "/audit": { items: [], total: 0, page: 1, pageSize: 25, totalPages: 1 },
     });
 
     renderWithQuery(<AuditLogPage />);
+
+    // No filter is set, so advice about clearing filters would send the reader hunting for a
+    // fault that is not there.
+    expect(await screen.findByText("Nothing has called the server yet")).toBeInTheDocument();
+    expect(screen.queryByText(/clear the filters/i)).not.toBeInTheDocument();
+  });
+
+  it("says so when a filter is what matched nothing", async () => {
+    const user = userEvent.setup();
+    stubFetch({
+      "/audit/filters": options,
+      "/audit": { items: [], total: 0, page: 1, pageSize: 25, totalPages: 1 },
+    });
+
+    renderWithQuery(<AuditLogPage />);
+    await screen.findByText("Nothing has called the server yet");
+
+    await user.selectOptions(screen.getByLabelText("User"), "sales.rep");
 
     expect(await screen.findByText("No calls match these filters")).toBeInTheDocument();
   });
