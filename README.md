@@ -208,4 +208,5 @@ covered as they actually run.
 | `dashboard` | The admin console |
 | `tests/ErpMcp.Tests` | 251 tests |
 | `docs/connecting.md` | Client configuration |
+| `docs/designing-one-of-these.md` | The method this was built with, for any system |
 | `DEMO.md` | A 90-second walkthrough |
