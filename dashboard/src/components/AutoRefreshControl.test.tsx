@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import { AutoRefreshControl } from "./AutoRefreshControl";
 
 /**
@@ -56,15 +55,20 @@ describe("AutoRefreshControl", () => {
     expect(screen.queryByText(/refreshing in/i)).not.toBeInTheDocument();
   });
 
-  it("asks for the opposite state when the button is pressed", async () => {
+  /*
+    fireEvent rather than userEvent: userEvent drives its own internal timers, and under
+    vi.useFakeTimers it waits for a clock nobody is advancing, so the click never resolves.
+    Neither advanceTimers nor delay: null gets around it. For a plain button press fireEvent is
+    the right tool anyway - it dispatches the event and returns, with nothing to await.
+  */
+  it("asks for the opposite state when the button is pressed", () => {
     const onToggle = vi.fn();
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
     render(
       <AutoRefreshControl intervalSeconds={10} enabled={true} isRefreshing={false} onToggle={onToggle} />,
     );
 
-    await user.click(screen.getByRole("button", { name: /pause auto-refresh/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pause auto-refresh/i }));
 
     expect(onToggle).toHaveBeenCalledWith(false);
   });
