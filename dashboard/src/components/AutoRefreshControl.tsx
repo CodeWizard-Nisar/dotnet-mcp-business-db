@@ -14,7 +14,8 @@ export interface AutoRefreshControlProps {
  * lets the reader stop it.
  *
  * TODO: this one is yours to write. The contract is above and the tests are in
- * AutoRefreshControl.test.tsx — run them with `npm run test:watch` and build until they pass.
+ * AutoRefreshControl.test.tsx — run them with `npm run test:exercise:watch` and build until
+ * they pass.
  *
  * What it must do:
  *   - When `enabled` is false, render a button reading "Resume auto-refresh" and nothing else.
