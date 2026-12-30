@@ -1,6 +1,5 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
-import { configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -20,10 +19,6 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // The exercise component is left for a person to write, so its tests fail until they do.
-    // Keeping them out of `npm test` means a red run always means a real regression; run them
-    // on their own with `npm run test:exercise`.
-    exclude: [...configDefaults.exclude, "src/components/AutoRefreshControl.test.tsx"],
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     css: true,
