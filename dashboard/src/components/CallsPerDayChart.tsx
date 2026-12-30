@@ -12,7 +12,11 @@ import { Figure, Legend } from "./Chart";
  */
 export function CallsPerDayChart({ data }: { data: DailyCalls[] }) {
   const height = 180;
-  const peak = Math.max(1, ...data.map((d) => d.total));
+  // Two different numbers that were once one, to their cost: the busiest day as it really
+  // was, and a divisor that must never be zero. Sharing a floor of 1 made an empty window
+  // report "peak 1 call" beside a total of none.
+  const peak = Math.max(0, ...data.map((d) => d.total));
+  const scaleMax = Math.max(1, peak);
   const barWidth = 100 / Math.max(data.length, 1);
 
   return (
@@ -49,9 +53,10 @@ export function CallsPerDayChart({ data }: { data: DailyCalls[] }) {
         ]}
       />
 
-      {/* The peak is labelled so the bars have a scale without a grid behind them. */}
+      {/* The peak is labelled so the bars have a scale without a grid behind them. With no
+          calls at all there is no scale to describe, so the label stays away. */}
       <p className="mb-1 text-xs text-muted">
-        peak {peak} call{peak === 1 ? "" : "s"}
+        {peak === 0 ? "no calls in this window" : `peak ${peak} call${peak === 1 ? "" : "s"}`}
       </p>
 
       <svg
@@ -66,7 +71,7 @@ export function CallsPerDayChart({ data }: { data: DailyCalls[] }) {
 
         {data.map((day, index) => {
           const allowed = day.total - day.denied;
-          const scale = (value: number) => (value / peak) * (height - 8);
+          const scale = (value: number) => (value / scaleMax) * (height - 8);
           const x = index * barWidth + barWidth * 0.18;
           const width = barWidth * 0.64;
           const deniedHeight = scale(day.denied);

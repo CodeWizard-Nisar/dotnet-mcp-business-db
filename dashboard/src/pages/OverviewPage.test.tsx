@@ -79,3 +79,33 @@ describe("OverviewPage", () => {
     expect(await screen.findByText(/Every call in this window was allowed/i)).toBeInTheDocument();
   });
 });
+
+describe("the calls-a-day chart's scale label", () => {
+  beforeEach(giveTestsAnAdminKey);
+
+  it("reports no calls rather than a peak of one when the window is empty", async () => {
+    stubFetch({
+      "/overview": {
+        ...overview,
+        totalCalls: 0, deniedCalls: 0, previewCalls: 0,
+        callsPerDay: [{ date: "2026-12-29", total: 0, denied: 0 }],
+        deniedPerRole: [], busiestTools: [],
+      },
+    });
+
+    renderWithQuery(<OverviewPage />);
+
+    // A divisor floored at 1 keeps the bars from dividing by zero. Printing that same floor as
+    // the peak made an untouched server claim a busiest day of one call beside a total of none.
+    expect(await screen.findByText("no calls in this window")).toBeInTheDocument();
+    expect(screen.queryByText(/peak 1 call/)).not.toBeInTheDocument();
+  });
+
+  it("reports the real busiest day when there are calls", async () => {
+    stubFetch({ "/overview": overview });
+
+    renderWithQuery(<OverviewPage />);
+
+    expect(await screen.findByText("peak 20 calls")).toBeInTheDocument();
+  });
+});
