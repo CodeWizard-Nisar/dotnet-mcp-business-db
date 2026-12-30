@@ -28,6 +28,11 @@ export interface AutoRefreshControlProps {
  * Until it is written, the table still refreshes on its own; there is just no way to see the
  * countdown or stop it.
  */
-export function AutoRefreshControl(_props: AutoRefreshControlProps) {
-  return null;
+export function AutoRefreshControl({ enabled, onToggle }: AutoRefreshControlProps) {
+  return (
+    <button type="button" onClick={() => onToggle(!enabled)}>
+      {enabled ? 'Pause auto-refresh' : 'Resume auto-refresh'}
+    </button>
+  )
+  
 }
